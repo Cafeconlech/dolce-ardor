@@ -311,7 +311,7 @@ function stopFollow(){ if(!fOn && !fTimer) return; fOn=false; clearTimeout(fTime
 function follow(seq){ stopFollow(); fullA.pause(); fSeq=seq; fIdx=0; fOn=true; $('#followBar').hidden=false; stepFollow() }
 function stepFollow(){
   if(!fOn) return;
-  if(fIdx>=fSeq.length){ clearMarks(); $('#followMsg').textContent='🎉 끝! Brava!'; fTimer=setTimeout(()=>{ fTimer=null; fOn=true; stopFollow() },1800); return }
+  if(fIdx>=fSeq.length){ LOG('따라 읽기','Dolce Ardor','끝까지',fSeq.length+'덩어리'); clearMarks(); $('#followMsg').textContent='🎉 끝! Brava!'; fTimer=setTimeout(()=>{ fTimer=null; fOn=true; stopFollow() },1800); return }
   const [i,k]=fSeq[fIdx], el=$('#ch'+i+'_'+k);
   clearMarks(); el.classList.add('now'); el.scrollIntoView({block:'center',behavior:'smooth'});
   $('#followMsg').textContent='👂 잘 들어요';
@@ -362,8 +362,8 @@ function flipTo(nf){ const fl=$('#flip'); fl.classList.add('turn'); setTimeout((
 $('#flip').onclick=()=>{ if(deck.length) flipTo((face+1)%3) };
 function move(d){ if(!deck.length)return; pos=(pos+d+deck.length)%deck.length; face=0; renderCard(); if(dir==='it') play(wordSrc(WORDS[deck[pos]])) }
 $('#nextBtn').onclick=()=>move(1); $('#prevBtn').onclick=()=>move(-1);
-$('#knowBtn').onclick=()=>{ if(!deck.length)return; const i=deck[pos]; known.add(i); wrongSet.delete(i); saveSets(); toast('✓ 외웠어요!'); if(filt!=='all'){ deck.splice(pos,1); if(pos>=deck.length)pos=0; face=0; renderCard() } else move(1) };
-$('#againBtn').onclick=()=>{ if(!deck.length)return; const i=deck[pos]; known.delete(i); saveSets(); const [x]=deck.splice(pos,1); const at=Math.min(deck.length,pos+3); deck.splice(at,0,x); if(pos>=deck.length)pos=0; face=0; toast('🔁 조금 뒤에 다시 나와요'); renderCard() };
+$('#knowBtn').onclick=()=>{ if(!deck.length)return; const i=deck[pos]; known.add(i); wrongSet.delete(i); saveSets(); LOG('단어 카드','Dolce Ardor','외움',WORDS[i].it); toast('✓ 외웠어요!'); if(filt!=='all'){ deck.splice(pos,1); if(pos>=deck.length)pos=0; face=0; renderCard() } else move(1) };
+$('#againBtn').onclick=()=>{ if(!deck.length)return; const i=deck[pos]; known.delete(i); saveSets(); LOG('단어 카드','Dolce Ardor','다시',WORDS[i].it); const [x]=deck.splice(pos,1); const at=Math.min(deck.length,pos+3); deck.splice(at,0,x); if(pos>=deck.length)pos=0; face=0; toast('🔁 조금 뒤에 다시 나와요'); renderCard() };
 $('#shuffleBtn').onclick=()=>{ buildDeck(true); renderCard(); toast('🔀 섞었어요') };
 $$('#dirSeg button').forEach(b=>b.onclick=()=>{ $$('#dirSeg button').forEach(x=>x.classList.toggle('on',x===b)); dir=b.dataset.d; face=0; renderCard() });
 $$('#setSeg button').forEach(b=>b.onclick=()=>{ $$('#setSeg button').forEach(x=>x.classList.toggle('on',x===b)); filt=b.dataset.f; buildDeck(false); renderCard() });
@@ -410,7 +410,7 @@ function nextQ(){
   const w=WORDS[set[quiz.q]];
   [qSpeak,qChoice,qType][quiz.stage](w);
 }
-function answered(w,correct){ const st=quiz.stage; if(correct) quiz.score[st]++; else { quiz.wrong[st].push(w.i); wrongSet.add(w.i); saveSets() } }
+function answered(w,correct){ const st=quiz.stage; LOG('문제','Dolce Ardor'+' '+['말하기','고르기','쓰기'][st],correct?'맞음':'다시',w.it); if(correct) quiz.score[st]++; else { quiz.wrong[st].push(w.i); wrongSet.add(w.i); saveSets() } }
 function nextBtn(label){ return `<button class="btn primary block" id="qNext" style="margin-top:14px">${label||'다음 ▶'}</button>` }
 function bindNext(){ const b=$('#qNext'); if(b){ b.onclick=()=>{quiz.q++;nextQ()}; b.focus() } }
 function fbHTML(ok,w,extra){ return `<div class="fb ${ok?'ok':'bad'}">${ok?'🎉 정답이에요!':'😅 아쉬워요! 정답은'}<div class="ans it">${w.it} <span class="small muted">${w.ipa}</span></div>${w.syl?`<div class="it" style="color:var(--ink);font-size:17px">강세: ${stressHTML(w.syl)}</div>`:''}${extra||''}</div>` }
@@ -508,7 +508,7 @@ function stageDone(){
 function finalResult(){
   setSteps(3);
   const tot=quiz.sets.reduce((a,s)=>a+s.length,0), sc=quiz.score.reduce((a,b)=>a+b,0), pct=Math.round(sc/tot*100);
-  const best=store.get('best',null); if(best==null||pct>best) store.set('best',pct); updateStats();
+  const best=store.get('best',null); if(best==null||pct>best) store.set('best',pct); updateStats(); LOG('퀴즈','Dolce Ardor'+' 퀴즈',pct+'점','말하기 '+quiz.score[0]+'/'+quiz.sets[0].length+' · 고르기 '+quiz.score[1]+'/'+quiz.sets[1].length+' · 쓰기 '+quiz.score[2]+'/'+quiz.sets[2].length);
   const allWrong=[...new Set(quiz.wrong.flat())];
   const names=['🎤 말하기','✅ 4지선다','✍️ 쓰기'];
   $('#quizArea').innerHTML=`<div class="card"><div class="trophy">${pct>=90?'🏆':pct>=70?'🌟':'💪'}</div>
@@ -522,6 +522,18 @@ function finalResult(){
   $('#again').onclick=()=>quizIntro();
 }
 updateStats();
+
+/* 공부 기록을 보호자 구글 시트로 보낸다 (국어·영어 앱과 같은 방식) */
+const LOGURL='https://script.google.com/macros/s/AKfycbynhkHNbrgSu_udQvjj07dXknzKr-mOsLj-Lu0xsU_cWaOaceYRF88u_0UwxVUmVX-6/exec',LOGKEY='M_MtKnOS7WRykdvk',SUBJ='가곡',LQ='hy_logq_가곡_'+DATA.meta.key;
+function LOG(type,label,result,memo){try{if(localStorage.getItem('hy_nolog'))return;const q=JSON.parse(localStorage.getItem(LQ)||'[]');q.push([Date.now(),SUBJ,type,label,result,memo||'']);localStorage.setItem(LQ,JSON.stringify(q.slice(-3000)));clearTimeout(LOG.t);LOG.t=setTimeout(flush,3000)}catch(e){}}
+function flush(){if(!LOGURL||flush.busy||navigator.onLine===false)return;let q;try{q=JSON.parse(localStorage.getItem(LQ)||'[]')}catch(e){return}if(!q.length)return;const part=q.slice(0,200),body=JSON.stringify({key:LOGKEY,rows:part});const done=()=>{const now=JSON.parse(localStorage.getItem(LQ)||'[]');localStorage.setItem(LQ,JSON.stringify(now.slice(part.length)));return now};
+  if(document.hidden&&navigator.sendBeacon){try{if(navigator.sendBeacon(LOGURL,new Blob([body],{type:'text/plain'})))done()}catch(e){}return}
+  flush.busy=1;fetch(LOGURL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body})
+  .then(()=>{const now=done();flush.busy=0;if(now.length>part.length)setTimeout(flush,1000)})
+  .catch(()=>{flush.busy=0})}
+addEventListener('visibilitychange',()=>{if(document.hidden)flush()});addEventListener('online',flush);addEventListener('pageshow',()=>setTimeout(flush,800));
+try{const sk='hy_sync_가곡_'+DATA.meta.key;if(!localStorage.getItem(sk)){localStorage.setItem(sk,'1');const b=store.get('best',null),p=store.get('plays',0);if(known.size||p)LOG('요약','Dolce Ardor 이전 기록','외운 단어 '+known.size+'개',p?'퀴즈 '+p+'번 · 최고 '+(b==null?'-':b+'점'):'')}}catch(e){}
+setTimeout(flush,1500);
 </script>
 </body>
 </html>
